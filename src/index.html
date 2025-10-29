@@ -1,0 +1,279 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video to Audio Converter</title>
+    <style>
+      :root {
+        --primary-color: #2563eb;
+        --hover-color: #1d4ed8;
+        --bg-color: #f0f9ff;
+        --text-color: #1e293b;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        background: var(--bg-color);
+        color: var(--text-color);
+        line-height: 1.6;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 2rem;
+      }
+
+      .container {
+        width: 100%;
+        max-width: 600px;
+        margin: 0 auto;
+      }
+
+      h1 {
+        color: var(--primary-color);
+        text-align: center;
+        font-size: 2.5rem;
+        margin-bottom: 2rem;
+        font-weight: 700;
+      }
+
+      .converter-card {
+        background: white;
+        padding: 2rem;
+        border-radius: 1rem;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        transition: transform 0.2s ease;
+      }
+
+      .converter-card:hover {
+        transform: translateY(-2px);
+      }
+
+      .form-group {
+        margin-bottom: 1.5rem;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-weight: 600;
+        color: var(--text-color);
+      }
+
+      .file-input-wrapper {
+        position: relative;
+        width: 100%;
+        height: 120px;
+        border: 2px dashed var(--primary-color);
+        border-radius: 0.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.3s ease;
+      }
+
+      .file-input-wrapper:hover {
+        border-color: var(--hover-color);
+        background: rgba(37, 99, 235, 0.05);
+      }
+
+      input[type="file"] {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+      }
+
+      .file-input-label {
+        text-align: center;
+      }
+
+      button {
+        background: var(--primary-color);
+        color: white;
+        padding: 1rem 2rem;
+        border: none;
+        border-radius: 0.5rem;
+        font-size: 1.1rem;
+        font-weight: 600;
+        cursor: pointer;
+        width: 100%;
+        transition: all 0.3s ease;
+      }
+
+      button:hover:not(:disabled) {
+        background: var(--hover-color);
+        transform: translateY(-1px);
+      }
+
+      button:disabled {
+        background: #cbd5e1;
+        cursor: not-allowed;
+      }
+
+      #status {
+        margin-top: 1.5rem;
+        text-align: center;
+        padding: 1rem;
+        border-radius: 0.5rem;
+        font-weight: 500;
+      }
+
+      .status-info {
+        color: var(--primary-color);
+        background: rgba(37, 99, 235, 0.1);
+      }
+
+      .status-success {
+        color: #059669;
+        background: rgba(5, 150, 105, 0.1);
+      }
+
+      .status-error {
+        color: #dc2626;
+        background: rgba(220, 38, 38, 0.1);
+      }
+
+      @keyframes pulse {
+        0% { opacity: 1; }
+        50% { opacity: 0.6; }
+        100% { opacity: 1; }
+      }
+
+      .converting {
+        animation: pulse 1.5s infinite;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Video to Audio Converter</h1>
+      <div class="converter-card">
+        <form id="f">
+          <div class="form-group">
+            <div class="file-input-wrapper">
+              <input id="video" type="file" name="video" accept="video/*" required />
+              <div class="file-input-label">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom: 8px;">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                  <polyline points="17 8 12 3 7 8"/>
+                  <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <p>Drop your video file here or click to browse</p>
+              </div>
+            </div>
+          </div>
+          <input type="hidden" name="target_ext" value=".m4a" />
+          <button type="submit" id="submitBtn">Convert to Audio</button>
+        </form>
+        <div id="status"></div>
+      </div>
+    </div>
+    <script>
+      const f = document.getElementById('f');
+      const submitBtn = document.getElementById('submitBtn');
+      const status = document.getElementById('status');
+      const fileInput = document.getElementById('video');
+      const fileLabel = document.querySelector('.file-input-label p');
+      
+      f.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        submitBtn.disabled = true;
+        status.className = 'status-info converting';
+        status.textContent = 'Converting your video to audio...';
+        
+        try {
+          const fd = new FormData(f);
+          const res = await fetch('http://localhost:8001/extract', { method: 'POST', body: fd });
+          
+          if (!res.ok) {
+            throw new Error('Conversion failed. Please try again.');
+          }
+          
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          const name = (fd.get('video')?.name || 'audio').replace(/\.[^/.]+$/, '');
+          a.download = name + '.m4a';
+          a.click();
+          URL.revokeObjectURL(url);
+          
+          status.className = 'status-success';
+          status.textContent = '✨ Success! Your audio file has been downloaded.';
+        } catch (error) {
+          status.className = 'status-error';
+          status.textContent = '❌ ' + error.message;
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+
+      // Update file name display when file is selected
+      fileInput.addEventListener('change', function(e) {
+        if (this.files[0]) {
+          const fileName = this.files[0].name;
+          fileLabel.textContent = fileName;
+          status.className = 'status-info';
+          status.textContent = `Ready to convert: ${fileName}`;
+        } else {
+          fileLabel.textContent = 'Drop your video file here or click to browse';
+          status.textContent = '';
+        }
+      });
+
+      // Drag and drop handling
+      const dropZone = document.querySelector('.file-input-wrapper');
+      
+      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, preventDefaults, false);
+      });
+
+      function preventDefaults (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+
+      ['dragenter', 'dragover'].forEach(eventName => {
+        dropZone.addEventListener(eventName, highlight, false);
+      });
+
+      ['dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, unhighlight, false);
+      });
+
+      function highlight(e) {
+        dropZone.style.borderColor = '#1d4ed8';
+        dropZone.style.background = 'rgba(37, 99, 235, 0.1)';
+      }
+
+      function unhighlight(e) {
+        dropZone.style.borderColor = '#2563eb';
+        dropZone.style.background = '';
+      }
+
+      dropZone.addEventListener('drop', handleDrop, false);
+
+      function handleDrop(e) {
+        const dt = e.dataTransfer;
+        const files = dt.files;
+        fileInput.files = files;
+        
+        if (files[0]) {
+          fileLabel.textContent = files[0].name;
+          status.className = 'status-info';
+          status.textContent = `Ready to convert: ${files[0].name}`;
+        }
+      }
+    </script>
+  </body>
+</html>
